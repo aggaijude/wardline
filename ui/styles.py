@@ -168,6 +168,9 @@ QPushButton#window_close_btn {{
     border: none;
     border-radius: 6px;
     font-size: 14px;
+    padding: 0px;
+    min-height: 0px;
+    min-width: 0px;
 }}
 
 QPushButton#window_min_btn:hover,

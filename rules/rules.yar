@@ -167,7 +167,7 @@ rule Tiny_PE_Suspicious
 }
 
 // ═══ AUTO-UPDATED RULES BELOW — DO NOT EDIT ═══
-// Last updated: 2026-06-15 14:48:11
+// Last updated: 2026-06-15 15:15:31
 
 // ── Auto-downloaded: EICAR Test Signature ──
 /*
