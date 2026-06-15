@@ -1,143 +1,238 @@
-"""
-styles.py — Complete QSS stylesheet definitions for Dark and Light themes.
+from __future__ import annotations
 
-Defines a comprehensive, production-grade stylesheet for every widget type
-used in the antivirus application. Both themes share the same structure
-for consistency.
-"""
+import copy
+from typing import Optional
 
-# ──────────────────────────── Color Palettes ────────────────────────
+# ──────────────────────────── Color Palettes ─────────────────────────
 
 DARK = {
-    "bg_primary": "#0f172a",
-    "bg_secondary": "#1e293b",
-    "bg_tertiary": "#334155",
-    "bg_card": "#1e293b",
-    "bg_input": "#0f172a",
-    "bg_sidebar": "#0b1120",
-    "text_primary": "#e2e8f0",
-    "text_secondary": "#94a3b8",
-    "text_muted": "#64748b",
-    "accent": "#3b82f6",
-    "accent_hover": "#2563eb",
-    "accent_pressed": "#1d4ed8",
-    "border": "#334155",
-    "border_light": "#1e293b",
-    "safe": "#22c55e",
-    "safe_bg": "#052e16",
-    "warning": "#eab308",
-    "warning_bg": "#422006",
-    "danger": "#ef4444",
-    "danger_bg": "#450a0a",
-    "info": "#3b82f6",
-    "info_bg": "#172554",
-    "shadow": "rgba(0, 0, 0, 0.3)",
-    "scrollbar": "#334155",
-    "scrollbar_hover": "#475569",
+    "bg_primary": "#050508",      # Rich Dark Black Background
+    "bg_secondary": "rgba(12, 12, 16, 0.85)",    # Sidebar (translucent dark black)
+    "bg_tertiary": "rgba(22, 22, 28, 0.7)",     # Cards (dark black glass)
+    "bg_card": "rgba(22, 22, 28, 0.7)",
+    "bg_input": "rgba(14, 14, 18, 0.6)",     
+    "bg_sidebar": "rgba(12, 12, 16, 0.85)",   
+    "text_primary": "#FFFFFF",
+    "text_secondary": "#AAB8D6",
+    "text_muted": "#5C6B8D",
+    "accent": "#4F8CFF",          # Primary Accent
+    "accent_hover": "#00D4FF",    # Secondary Accent
+    "accent_pressed": "#3A6FD0",
+    "border": "rgba(255, 255, 255, 0.09)",  # Borders
+    "border_light": "rgba(255, 255, 255, 0.15)",
+    "safe": "#22E38A",            # Success
+    "safe_bg": "rgba(34, 227, 138, 0.15)",
+    "warning": "#FFB020",         # Warning
+    "warning_bg": "rgba(255, 176, 32, 0.15)",
+    "danger": "#FF5A5A",          # Danger
+    "danger_bg": "rgba(255, 90, 90, 0.15)",
+    "info": "#4F8CFF",            
+    "info_bg": "rgba(79, 140, 255, 0.15)",
+    "scrollbar": "rgba(79, 140, 255, 0.2)",
+    "scrollbar_hover": "rgba(79, 140, 255, 0.4)",
 }
 
 LIGHT = {
-    "bg_primary": "#f1f5f9",
-    "bg_secondary": "#ffffff",
-    "bg_tertiary": "#e2e8f0",
-    "bg_card": "#ffffff",
-    "bg_input": "#f8fafc",
-    "bg_sidebar": "#ffffff",
-    "text_primary": "#0f172a",
-    "text_secondary": "#475569",
-    "text_muted": "#94a3b8",
-    "accent": "#2563eb",
-    "accent_hover": "#1d4ed8",
-    "accent_pressed": "#1e40af",
-    "border": "#e2e8f0",
-    "border_light": "#f1f5f9",
-    "safe": "#16a34a",
-    "safe_bg": "#dcfce7",
-    "warning": "#ca8a04",
-    "warning_bg": "#fef9c3",
-    "danger": "#dc2626",
-    "danger_bg": "#fee2e2",
-    "info": "#2563eb",
-    "info_bg": "#dbeafe",
-    "shadow": "rgba(0, 0, 0, 0.08)",
-    "scrollbar": "#cbd5e1",
-    "scrollbar_hover": "#94a3b8",
+    "bg_primary": "#FFFFFF",      # Pure White Background
+    "bg_secondary": "rgba(246, 248, 250, 0.9)",  # Sidebar (clean white glass)
+    "bg_tertiary": "rgba(255, 255, 255, 0.8)",   # Cards (white glass cards)
+    "bg_card": "rgba(255, 255, 255, 0.8)",
+    "bg_input": "rgba(240, 242, 245, 0.8)",
+    "bg_sidebar": "rgba(246, 248, 250, 0.9)",
+    "text_primary": "#1E293B",
+    "text_secondary": "#64748B",
+    "text_muted": "#94A3B8",
+    "accent": "#4F8CFF",          # Primary Accent
+    "accent_hover": "#00D4FF",    # Secondary Accent
+    "accent_pressed": "#2563EB",
+    "border": "rgba(15, 23, 42, 0.08)",           # Borders
+    "border_light": "rgba(15, 23, 42, 0.15)",
+    "safe": "#22C55E",            # Success
+    "safe_bg": "rgba(34, 197, 94, 0.12)",
+    "warning": "#F59E0B",         # Warning
+    "warning_bg": "rgba(245, 158, 11, 0.12)",
+    "danger": "#EF4444",          # Danger
+    "danger_bg": "rgba(239, 68, 68, 0.12)",
+    "info": "#4F8CFF",            
+    "info_bg": "rgba(79, 140, 255, 0.12)",
+    "scrollbar": "rgba(79, 140, 255, 0.2)",
+    "scrollbar_hover": "rgba(79, 140, 255, 0.4)",
 }
 
+# ──────────────────────────── Theme Manager ─────────────────────────
+
+class ThemeManager:
+    _instance: Optional["ThemeManager"] = None
+    _dark: bool = True
+
+    def __new__(cls) -> "ThemeManager":
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._palette = dict(DARK)
+        return cls._instance
+
+    @property
+    def is_dark(self) -> bool:
+        return self._dark
+
+    @property
+    def palette(self) -> dict:
+        return self._palette
+
+    def set_theme(self, dark: bool) -> None:
+        self._dark = dark
+        self._palette = dict(DARK if dark else LIGHT)
+
+    def c(self, key: str) -> str:
+        return self._palette.get(key, "#000000")
+
+    def status_color(self, status: str) -> str:
+        palette = {
+            "SAFE": self.c("safe"),
+            "WARNING": self.c("warning"),
+            "MALWARE": self.c("danger"),
+            "SUSPICIOUS": self.c("warning"),
+            "ERROR": self.c("text_muted"),
+        }
+        return palette.get(status, self.c("text_muted"))
+
+    def severity_color(self, severity: str) -> str:
+        palette = {
+            "low": self.c("info"),
+            "medium": self.c("warning"),
+            "high": "#FF9100", # Orange
+            "critical": self.c("danger"),
+        }
+        return palette.get(severity, self.c("text_muted"))
+
+    def risk_level_color(self, level: str) -> str:
+        palette = {
+            "SAFE": self.c("safe"),
+            "LOW": self.c("info"),
+            "MEDIUM": self.c("warning"),
+            "HIGH": "#FF9100",
+            "CRITICAL": self.c("danger"),
+        }
+        return palette.get(level, self.c("text_muted"))
+
+
+def get_theme() -> ThemeManager:
+    return ThemeManager()
+
+# ──────────────────────────── QSS Builder ────────────────────────────
 
 def _build_stylesheet(c: dict) -> str:
-    """Generate the full QSS from a color palette dictionary."""
     return f"""
-/* ═══════════════════════ Global ═══════════════════════ */
 QWidget {{
-    background-color: {c['bg_primary']};
+    background-color: transparent;
     color: {c['text_primary']};
-    font-family: 'Segoe UI', 'Inter', 'Roboto', sans-serif;
+    font-family: 'Inter', 'Segoe UI', 'Roboto', sans-serif;
     font-size: 13px;
     border: none;
     outline: none;
 }}
 
-QMainWindow {{
+QMainWindow, QWidget#main_window_bg {{
     background-color: {c['bg_primary']};
+    border-radius: 16px;
 }}
 
-/* ═══════════════════════ Labels ═══════════════════════ */
-QLabel {{
-    background: transparent;
-    padding: 0px;
-    border: none;
+/* Custom Title Bar */
+QWidget#title_bar {{
+    background-color: transparent;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
 }}
 
-QLabel[class="heading"] {{
-    font-size: 22px;
-    font-weight: 700;
+QPushButton#title_bar_btn {{
+    background-color: rgba(255, 255, 255, 0.03);
+    color: {c['text_secondary']};
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+}}
+
+QPushButton#title_bar_btn:hover {{
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.18);
     color: {c['text_primary']};
 }}
 
+QPushButton#window_min_btn,
+QPushButton#window_max_btn,
+QPushButton#window_close_btn {{
+    background-color: transparent;
+    color: {c['text_secondary']};
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+}}
+
+QPushButton#window_min_btn:hover,
+QPushButton#window_max_btn:hover {{
+    background-color: {c['bg_tertiary']};
+    color: {c['text_primary']};
+}}
+
+QPushButton#window_close_btn:hover {{
+    background-color: {c['danger']};
+    color: white;
+}}
+
+QLabel {{
+    background: transparent;
+    border: none;
+    padding: 0;
+}}
+
+QLabel[class="heading"] {{
+    font-size: 30px;
+    font-weight: 800;
+    color: {c['text_primary']};
+    letter-spacing: -0.5px;
+}}
+
 QLabel[class="subheading"] {{
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 18px;
+    font-weight: 700;
     color: {c['text_primary']};
 }}
 
 QLabel[class="caption"] {{
-    font-size: 11px;
-    color: {c['text_muted']};
+    font-size: 12px;
+    color: {c['text_secondary']};
 }}
 
 QLabel[class="status-safe"] {{
     color: {c['safe']};
-    font-weight: 700;
-    font-size: 14px;
+    font-weight: 800;
 }}
 
 QLabel[class="status-warning"] {{
     color: {c['warning']};
-    font-weight: 700;
-    font-size: 14px;
+    font-weight: 800;
 }}
 
 QLabel[class="status-danger"] {{
     color: {c['danger']};
-    font-weight: 700;
-    font-size: 14px;
+    font-weight: 800;
 }}
 
-/* ═══════════════════════ Buttons ═══════════════════════ */
 QPushButton {{
-    background-color: {c['bg_secondary']};
+    background-color: {c['bg_tertiary']};
     color: {c['text_primary']};
     border: 1px solid {c['border']};
-    border-radius: 8px;
-    padding: 10px 20px;
-    font-size: 13px;
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-size: 14px;
     font-weight: 600;
-    min-height: 20px;
+    min-height: 24px;
 }}
 
 QPushButton:hover {{
-    background-color: {c['bg_tertiary']};
+    background-color: {c['bg_card']};
     border-color: {c['accent']};
 }}
 
@@ -149,130 +244,180 @@ QPushButton:pressed {{
 QPushButton:disabled {{
     background-color: {c['bg_secondary']};
     color: {c['text_muted']};
-    border-color: {c['border_light']};
+    border-color: {c['border']};
 }}
 
 QPushButton[class="primary"] {{
     background-color: {c['accent']};
-    color: white;
-    border: none;
+    color: #FFFFFF;
+    border: 1px solid {c['accent']};
+    font-weight: 700;
 }}
 
 QPushButton[class="primary"]:hover {{
     background-color: {c['accent_hover']};
-}}
-
-QPushButton[class="primary"]:pressed {{
-    background-color: {c['accent_pressed']};
+    border-color: {c['accent_hover']};
 }}
 
 QPushButton[class="danger"] {{
-    background-color: {c['danger']};
-    color: white;
-    border: none;
+    background-color: transparent;
+    color: {c['danger']};
+    border: 1px solid {c['danger']};
 }}
 
 QPushButton[class="danger"]:hover {{
-    background-color: #b91c1c;
+    background-color: {c['danger_bg']};
+    color: {c['danger']};
 }}
 
 QPushButton[class="success"] {{
     background-color: {c['safe']};
-    color: white;
-    border: none;
+    color: #FFFFFF;
+    border: 1px solid {c['safe']};
+    font-weight: 700;
 }}
 
-QPushButton[class="success"]:hover {{
-    background-color: #16a34a;
-}}
-
-/* ═══════════════════════ Sidebar ═══════════════════════ */
 QWidget#sidebar {{
     background-color: {c['bg_sidebar']};
     border-right: 1px solid {c['border']};
+    border-bottom-left-radius: 16px;
+}}
+
+QFrame#brand_mark {{
+    background-color: {c['accent']};
+    border-radius: 12px;
+}}
+
+QLabel#brand_mark_text {{
+    color: #FFFFFF;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0;
+}}
+
+QLabel#brand_name {{
+    color: {c['text_primary']};
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+}}
+
+QLabel#brand_subtitle {{
+    color: {c['text_secondary']};
+    font-size: 11px;
+    font-weight: 500;
 }}
 
 QPushButton#sidebar_btn {{
     background: transparent;
     color: {c['text_secondary']};
-    border: none;
-    border-radius: 8px;
-    padding: 12px 16px;
+    border: 1px solid transparent;
+    border-radius: 20px; /* Pill Shape */
+    padding: 12px 18px;
     text-align: left;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
+    margin: 2px 10px;
 }}
 
 QPushButton#sidebar_btn:hover {{
-    background-color: {c['bg_secondary']};
+    background-color: {c['bg_tertiary']};
     color: {c['text_primary']};
+    border-color: {c['border']};
 }}
 
 QPushButton#sidebar_btn[active="true"] {{
-    background-color: {c['accent']};
-    color: white;
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #9F5FEE, stop:1 #4F8CFF);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 20px; /* Large glowing pill button */
+    font-weight: 700;
 }}
 
-/* ═══════════════════════ Cards ═══════════════════════ */
-QFrame#card {{
-    background-color: {c['bg_card']};
-    border: 1px solid {c['border']};
-    border-radius: 12px;
-    padding: 20px;
-}}
-
-QFrame#card:hover {{
-    border-color: {c['accent']};
-}}
-
-QFrame#status_card_safe {{
-    background-color: {c['safe_bg']};
-    border: 1px solid {c['safe']};
-    border-radius: 12px;
-    padding: 24px;
-}}
-
-QFrame#status_card_danger {{
-    background-color: {c['danger_bg']};
-    border: 1px solid {c['danger']};
-    border-radius: 12px;
-    padding: 24px;
-}}
-
+QFrame#card,
+QFrame#metric_card,
+QFrame#engine_row,
+QFrame#picker_card,
 QFrame#result_card {{
     background-color: {c['bg_card']};
     border: 1px solid {c['border']};
-    border-radius: 10px;
-    padding: 14px 18px;
+    border-radius: 20px;
 }}
 
+QFrame#card:hover,
+QFrame#metric_card:hover,
+QFrame#engine_row:hover,
+QFrame#picker_card:hover,
 QFrame#result_card:hover {{
     border-color: {c['accent']};
+    background-color: {c['bg_tertiary']};
 }}
 
-/* ═══════════════════════ Progress Bar ═══════════════════════ */
+QFrame#status_card_safe {{
+    background-color: {c['bg_card']};
+    border: 1px solid {c['border']};
+    border-radius: 24px;
+}}
+
+QFrame#status_card_danger {{
+    background-color: {c['bg_card']};
+    border: 1px solid {c['border']};
+    border-radius: 24px;
+}}
+
+QFrame#hero_panel {{
+    background-color: {c['bg_card']};
+    border: 1px solid {c['border']};
+    border-radius: 24px;
+}}
+
+QFrame#section_header {{
+    background-color: transparent;
+    border-bottom: 2px solid {c['border']};
+}}
+
+QLabel#metric_value {{
+    color: {c['text_primary']};
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: -1px;
+}}
+
+QLabel#metric_label {{
+    color: {c['text_secondary']};
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}}
+
+QLabel#pill,
+QLabel#mini_badge {{
+    background-color: {c['info_bg']};
+    color: {c['accent']};
+    border: 1px solid {c['border']};
+    border-radius: 10px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}}
+
 QProgressBar {{
     background-color: {c['bg_tertiary']};
-    border: none;
-    border-radius: 6px;
+    border: 1px solid {c['border']};
+    border-radius: 8px;
     text-align: center;
-    color: {c['text_primary']};
-    font-size: 11px;
-    font-weight: 600;
-    min-height: 14px;
-    max-height: 14px;
+    color: transparent;
+    min-height: 16px;
+    max-height: 16px;
 }}
 
 QProgressBar::chunk {{
-    background: qlineargradient(
-        x1:0, y1:0, x2:1, y2:0,
-        stop:0 {c['accent']},
-        stop:1 #8b5cf6
-    );
+    background-color: {c['accent']};
     border-radius: 6px;
 }}
 
-/* ═══════════════════════ Scroll Area ═══════════════════════ */
 QScrollArea {{
     background: transparent;
     border: none;
@@ -284,84 +429,87 @@ QScrollArea > QWidget > QWidget {{
 
 QScrollBar:vertical {{
     background: transparent;
-    width: 8px;
+    width: 10px;
     margin: 4px 2px;
 }}
 
 QScrollBar::handle:vertical {{
     background-color: {c['scrollbar']};
-    border-radius: 4px;
-    min-height: 30px;
+    border-radius: 5px;
+    min-height: 40px;
 }}
 
 QScrollBar::handle:vertical:hover {{
-    background-color: {c['scrollbar_hover']};
+    background-color: {c['accent']};
 }}
 
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
-    height: 0px;
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {{
+    height: 0;
 }}
 
-QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {{
     background: transparent;
 }}
 
 QScrollBar:horizontal {{
     background: transparent;
-    height: 8px;
+    height: 10px;
     margin: 2px 4px;
 }}
 
 QScrollBar::handle:horizontal {{
     background-color: {c['scrollbar']};
-    border-radius: 4px;
-    min-width: 30px;
+    border-radius: 5px;
+    min-width: 40px;
 }}
 
 QScrollBar::handle:horizontal:hover {{
-    background-color: {c['scrollbar_hover']};
+    background-color: {c['accent']};
 }}
 
-QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
-    width: 0px;
+QScrollBar::add-line:horizontal,
+QScrollBar::sub-line:horizontal {{
+    width: 0;
 }}
 
-/* ═══════════════════════ Text Edit / Plain Text ═══════════════════════ */
-QPlainTextEdit, QTextEdit {{
+QPlainTextEdit,
+QTextEdit {{
     background-color: {c['bg_input']};
     color: {c['text_primary']};
     border: 1px solid {c['border']};
-    border-radius: 8px;
-    padding: 10px;
+    border-radius: 16px;
+    padding: 16px;
     font-family: 'Cascadia Code', 'Consolas', 'Courier New', monospace;
-    font-size: 12px;
+    font-size: 13px;
     selection-background-color: {c['accent']};
-    selection-color: white;
+    selection-color: #FFFFFF;
 }}
 
-/* ═══════════════════════ Line Edit ═══════════════════════ */
 QLineEdit {{
     background-color: {c['bg_input']};
     color: {c['text_primary']};
     border: 1px solid {c['border']};
-    border-radius: 8px;
-    padding: 8px 12px;
+    border-radius: 10px;
+    padding: 0px 12px;
     font-size: 13px;
     selection-background-color: {c['accent']};
+    selection-color: #FFFFFF;
 }}
 
 QLineEdit:focus {{
     border-color: {c['accent']};
+    background-color: {c['bg_card']};
 }}
 
-/* ═══════════════════════ Combo Box ═══════════════════════ */
 QComboBox {{
     background-color: {c['bg_input']};
     color: {c['text_primary']};
     border: 1px solid {c['border']};
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 13px;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 14px;
 }}
 
 QComboBox:hover {{
@@ -370,99 +518,68 @@ QComboBox:hover {{
 
 QComboBox::drop-down {{
     border: none;
-    width: 30px;
+    width: 36px;
 }}
 
 QComboBox QAbstractItemView {{
-    background-color: {c['bg_secondary']};
+    background-color: {c['bg_primary']};
     color: {c['text_primary']};
     border: 1px solid {c['border']};
-    border-radius: 8px;
-    selection-background-color: {c['accent']};
-    selection-color: white;
-    padding: 4px;
+    border-radius: 12px;
+    selection-background-color: {c['info_bg']};
+    selection-color: {c['accent']};
+    padding: 8px;
 }}
 
-/* ═══════════════════════ Tooltips ═══════════════════════ */
 QToolTip {{
-    background-color: {c['bg_secondary']};
+    background-color: {c['bg_card']};
     color: {c['text_primary']};
-    border: 1px solid {c['border']};
-    border-radius: 6px;
-    padding: 6px 10px;
-    font-size: 12px;
+    border: 1px solid {c['accent']};
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 13px;
 }}
 
-/* ═══════════════════════ Menu ═══════════════════════ */
 QMenu {{
-    background-color: {c['bg_secondary']};
+    background-color: {c['bg_primary']};
     color: {c['text_primary']};
     border: 1px solid {c['border']};
-    border-radius: 8px;
-    padding: 4px;
+    border-radius: 12px;
+    padding: 8px;
 }}
 
 QMenu::item:selected {{
     background-color: {c['accent']};
-    color: white;
-    border-radius: 4px;
+    color: #FFFFFF;
+    border-radius: 6px;
 }}
 
-/* ═══════════════════════ Tab Widget ═══════════════════════ */
 QTabWidget::pane {{
     border: 1px solid {c['border']};
-    border-radius: 8px;
-    background-color: {c['bg_primary']};
+    border-radius: 16px;
+    background-color: transparent;
 }}
 
 QTabBar::tab {{
-    background-color: {c['bg_secondary']};
+    background-color: {c['bg_tertiary']};
     color: {c['text_secondary']};
-    padding: 8px 16px;
-    border: 1px solid {c['border']};
+    padding: 12px 24px;
+    border: 1px solid transparent;
     border-bottom: none;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 8px;
-    margin-right: 2px;
-}}
-
-QTabBar::tab:selected {{
-    background-color: {c['bg_primary']};
-    color: {c['accent']};
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+    margin-right: 6px;
     font-weight: 600;
 }}
 
-/* ═══════════════════════ Separator ═══════════════════════ */
-QFrame[frameShape="4"], QFrame[frameShape="5"] {{
-    color: {c['border']};
-    max-height: 1px;
+QTabBar::tab:selected {{
+    background-color: {c['bg_card']};
+    color: {c['accent']};
+    border: 1px solid {c['border']};
+    border-bottom: none;
+    font-weight: 800;
 }}
 """
 
-
-# ──────────────────────────── Public API ────────────────────────────
-
 DARK_THEME = _build_stylesheet(DARK)
 LIGHT_THEME = _build_stylesheet(LIGHT)
-
-STATUS_COLORS = {
-    "SAFE": DARK["safe"],
-    "WARNING": DARK["warning"],
-    "MALWARE": DARK["danger"],
-    "SUSPICIOUS": DARK["warning"],
-    "ERROR": DARK["text_muted"],
-}
-
-STATUS_COLORS_LIGHT = {
-    "SAFE": LIGHT["safe"],
-    "WARNING": LIGHT["warning"],
-    "MALWARE": LIGHT["danger"],
-    "SUSPICIOUS": LIGHT["warning"],
-    "ERROR": LIGHT["text_muted"],
-}
-
-
-def get_status_color(status: str, dark: bool = True) -> str:
-    """Get the hex color for a status label."""
-    palette = STATUS_COLORS if dark else STATUS_COLORS_LIGHT
-    return palette.get(status, "#94a3b8")

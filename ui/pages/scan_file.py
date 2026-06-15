@@ -1,35 +1,87 @@
-"""
-scan_file.py — Single file scan page.
-
-Provides a file picker, scan button, animated progress indicator,
-and result display for scanning individual files.
-"""
-
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QFont
+from PyQt6.QtCore import Qt, QThread, pyqtSignal, QPropertyAnimation, QEasingCurve, QRect
+from PyQt6.QtGui import QFont, QDragEnterEvent, QDropEvent
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QFrame, QFileDialog, QSizePolicy, QScrollArea,
+    QFrame, QFileDialog, QSizePolicy, QScrollArea, QProgressBar
 )
 
 from engine.scanner import Scanner, ScanResult, FileScanWorker
+from ui.styles import get_theme
 from ui.widgets.result_card import ResultCard
+from ui.widgets.glass_cards import GlassCard
 
+class DragDropFrame(GlassCard):
+    file_dropped = pyqtSignal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAcceptDrops(True)
+        self.setObjectName("card")
+        self.setMinimumHeight(200)
+
+        layout = QVBoxLayout(self)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        
+        self.icon_label = QLabel("📥")
+        self.icon_label.setFont(QFont("Inter", 48))
+        self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.icon_label)
+
+        self.text_label = QLabel("Drag and Drop File Here")
+        self.text_label.setFont(QFont("Inter", 16, QFont.Weight.Bold))
+        self.text_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.text_label)
+
+        self.sub_label = QLabel("or click to browse")
+        self.sub_label.setProperty("class", "caption")
+        self.sub_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.sub_label)
+
+    def dragEnterEvent(self, event: QDragEnterEvent):
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+            self.setStyleSheet("background-color: rgba(79, 140, 255, 0.2); border: 2px dashed #00D4FF;")
+        else:
+            event.ignore()
+
+    def dragLeaveEvent(self, event):
+        self.setStyleSheet("") # Revert to QSS default
+
+    def dropEvent(self, event: QDropEvent):
+        self.setStyleSheet("")
+        if event.mimeData().hasUrls():
+            urls = event.mimeData().urls()
+            if urls:
+                path = urls[0].toLocalFile()
+                self.file_dropped.emit(path)
+
+    def mousePressEvent(self, event):
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select File to Scan",
+            "",
+            "Executable Files (*.exe *.dll *.scr *.sys *.com);;All Files (*.*)"
+        )
+        if path:
+            self.file_dropped.emit(path)
 
 class ScanFilePage(QWidget):
-    """Single file scan page."""
-
-    quarantine_requested = pyqtSignal(object)    # ScanResult
-    scan_completed = pyqtSignal(object)          # ScanResult
+    quarantine_requested = pyqtSignal(object)
+    scan_completed = pyqtSignal(object)
 
     def __init__(self, scanner: Scanner, parent=None) -> None:
         super().__init__(parent)
+        self._tm = get_theme()
         self._scanner = scanner
         self._selected_file: str | None = None
         self._thread: QThread | None = None
         self._worker: FileScanWorker | None = None
         self._last_result: ScanResult | None = None
         self._setup_ui()
+
+    def set_scanner(self, scanner: Scanner) -> None:
+        """Inject scanner after deferred initialization."""
+        self._scanner = scanner
 
     def _setup_ui(self) -> None:
         scroll = QScrollArea()
@@ -38,103 +90,82 @@ class ScanFilePage(QWidget):
 
         content = QWidget()
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(16)
+        layout.setContentsMargins(30, 26, 30, 40)
+        layout.setSpacing(24)
 
-        # ── Title ───────────────────────────────────────────────────
-        title = QLabel("Scan File")
+        title = QLabel("Quick Scan")
         title.setProperty("class", "heading")
-        title.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
         layout.addWidget(title)
 
-        subtitle = QLabel("Select an executable file to scan for malware")
-        subtitle.setStyleSheet("color: #94a3b8; font-size: 13px;")
+        subtitle = QLabel("Drop a suspicious file to analyze it instantly with the Tri-Engine architecture.")
+        subtitle.setProperty("class", "caption")
         layout.addWidget(subtitle)
 
-        layout.addSpacing(8)
+        # Drag and Drop Zone
+        self._drop_zone = DragDropFrame()
+        self._drop_zone.file_dropped.connect(self._on_file_selected)
+        layout.addWidget(self._drop_zone)
 
-        # ── File Selection Card ─────────────────────────────────────
-        file_card = QFrame()
-        file_card.setObjectName("card")
-        file_card_layout = QVBoxLayout(file_card)
-        file_card_layout.setContentsMargins(20, 20, 20, 20)
-        file_card_layout.setSpacing(12)
+        # Selected File Indicator
+        self._file_label = QLabel("")
+        self._file_label.setFont(QFont("Inter", 12))
+        self._file_label.setStyleSheet("color: #00D4FF; font-weight: bold;")
+        self._file_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self._file_label)
 
-        pick_row = QHBoxLayout()
-        pick_row.setSpacing(12)
-
-        self._file_label = QLabel("No file selected")
-        self._file_label.setFont(QFont("Segoe UI", 12))
-        self._file_label.setStyleSheet("color: #64748b; background: transparent;")
-        self._file_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        pick_row.addWidget(self._file_label)
-
-        browse_btn = QPushButton("📂  Browse")
-        browse_btn.setProperty("class", "primary")
-        browse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        browse_btn.setFixedHeight(40)
-        browse_btn.setFont(QFont("Segoe UI", 12, QFont.Weight.DemiBold))
-        browse_btn.clicked.connect(self._browse_file)
-        pick_row.addWidget(browse_btn)
-
-        file_card_layout.addLayout(pick_row)
-        layout.addWidget(file_card)
-
-        # ── Scan Button ─────────────────────────────────────────────
-        self._scan_btn = QPushButton("🔍  Start Scan")
+        # Action Buttons
+        self._scan_btn = QPushButton("INITIATE SCAN")
         self._scan_btn.setProperty("class", "primary")
         self._scan_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._scan_btn.setFixedHeight(48)
-        self._scan_btn.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
+        self._scan_btn.setFixedHeight(50)
+        self._scan_btn.setFont(QFont("Inter", 14, QFont.Weight.Bold))
         self._scan_btn.setEnabled(False)
         self._scan_btn.clicked.connect(self._start_scan)
         layout.addWidget(self._scan_btn)
 
-        # ── Status ──────────────────────────────────────────────────
+        # Scan Progress Ring (Bar for now)
+        self._progress_bar = QProgressBar()
+        self._progress_bar.setRange(0, 100)
+        self._progress_bar.setValue(0)
+        self._progress_bar.hide()
+        layout.addWidget(self._progress_bar)
+
         self._status_label = QLabel("")
-        self._status_label.setFont(QFont("Segoe UI", 12))
+        self._status_label.setFont(QFont("Inter", 12))
         self._status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._status_label.setStyleSheet("color: #94a3b8;")
         layout.addWidget(self._status_label)
 
-        # ── Result Area ─────────────────────────────────────────────
         self._result_container = QVBoxLayout()
-        self._result_container.setSpacing(8)
+        self._result_container.setSpacing(12)
         layout.addLayout(self._result_container)
 
         layout.addStretch()
 
         scroll.setWidget(content)
-
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(scroll)
 
-    def _browse_file(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select File to Scan",
-            "",
-            "Executable Files (*.exe *.dll *.scr *.sys *.com);;All Files (*.*)",
-        )
-        if path:
-            self._selected_file = path
-            fname = path.split("/")[-1].split("\\")[-1]
-            self._file_label.setText(f"📄 {fname}")
-            self._file_label.setStyleSheet("color: #e2e8f0; background: transparent; font-weight: 600;")
-            self._scan_btn.setEnabled(True)
+    def _on_file_selected(self, path: str) -> None:
+        self._selected_file = path
+        fname = path.split("/")[-1].split("\\")[-1]
+        self._file_label.setText(f"Target: {fname}")
+        self._drop_zone.text_label.setText("File Loaded")
+        self._drop_zone.icon_label.setText("✅")
+        self._scan_btn.setEnabled(True)
 
     def _start_scan(self) -> None:
         if not self._selected_file:
             return
 
-        # Clear previous results
         self._clear_results()
         self._scan_btn.setEnabled(False)
-        self._status_label.setText("⏳ Scanning... Please wait")
-        self._status_label.setStyleSheet("color: #3b82f6;")
+        self._progress_bar.show()
+        self._progress_bar.setValue(50) # Indeterminate simulation
+        
+        self._status_label.setText("Scanning with Tri-Engine Architecture...")
+        self._status_label.setStyleSheet(f"color: {self._tm.c('accent')}; font-weight: bold;")
 
-        # Run in thread
         self._thread = QThread()
         self._worker = FileScanWorker(self._scanner, self._selected_file)
         self._worker.moveToThread(self._thread)
@@ -149,26 +180,18 @@ class ScanFilePage(QWidget):
     def _on_scan_done(self, result: ScanResult) -> None:
         self._last_result = result
         self._scan_btn.setEnabled(True)
+        self._progress_bar.setValue(100)
 
         status_msg = {
-            "SAFE": "✅ File is clean — no threats detected",
-            "WARNING": "⚠️ File is suspicious — review recommended",
-            "MALWARE": "🚨 MALWARE DETECTED — quarantine recommended",
-            "SUSPICIOUS": "⚠️ Suspicious activity detected",
-            "ERROR": "❌ Scan error occurred",
-        }
-        status_color = {
-            "SAFE": "#22c55e",
-            "WARNING": "#eab308",
-            "MALWARE": "#ef4444",
-            "SUSPICIOUS": "#eab308",
-            "ERROR": "#94a3b8",
+            "SAFE": "File is safe. No threats detected.",
+            "WARNING": "Suspicious behavior detected. Review recommended.",
+            "MALWARE": "MALWARE DETECTED. Immediate quarantine recommended.",
+            "SUSPICIOUS": "Suspicious signature. Review required.",
+            "ERROR": "Scan error occurred.",
         }
 
         self._status_label.setText(status_msg.get(result.status, "Scan complete"))
-        self._status_label.setStyleSheet(
-            f"color: {status_color.get(result.status, '#94a3b8')}; font-weight: 600;"
-        )
+        self._status_label.setStyleSheet(f"color: {self._tm.status_color(result.status)}; font-weight: bold; font-size: 14px;")
 
         card = ResultCard(
             file_name=result.file_name,
@@ -186,8 +209,9 @@ class ScanFilePage(QWidget):
 
     def _on_scan_error(self, error_msg: str) -> None:
         self._scan_btn.setEnabled(True)
-        self._status_label.setText(f"❌ Error: {error_msg}")
-        self._status_label.setStyleSheet("color: #ef4444;")
+        self._progress_bar.hide()
+        self._status_label.setText(f"Error: {error_msg}")
+        self._status_label.setStyleSheet(f"color: {self._tm.c('danger')};")
 
     def _clear_results(self) -> None:
         while self._result_container.count():

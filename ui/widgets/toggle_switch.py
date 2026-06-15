@@ -23,9 +23,9 @@ class ToggleSwitch(QWidget):
         self._handle_position = 1.0 if checked else 0.0
 
         # Colors
-        self._track_on = QColor("#3b82f6")
-        self._track_off = QColor("#475569")
-        self._handle_color = QColor("#ffffff")
+        self._track_on = QColor("#00D4FF")   # Neon Cyan
+        self._track_off = QColor("#5C6B8D")  # Muted Blue
+        self._handle_color = QColor("#FFFFFF")
 
         # Sizing
         self._track_width = 44

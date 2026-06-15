@@ -207,17 +207,17 @@ def get_summary() -> str:
     pct = (completed / total * 100) if total > 0 else 0
 
     lines = [
-        f"╔══════════════════════════════════════════╗",
-        f"║   {mem.get('project_name', 'Project')} — Status   ",
-        f"╠══════════════════════════════════════════╣",
-        f"║  Progress: {completed}/{total} ({pct:.0f}%)",
-        f"║  Last Updated: {mem.get('last_updated', 'N/A')}",
-        f"║  Current Focus: {mem.get('current_focus', 'N/A')}",
-        f"╠══════════════════════════════════════════╣",
-        f"║  Completed: {', '.join(mem.get('completed_steps', [])[-5:]) or 'None'}",
-        f"║  Pending: {', '.join(mem.get('pending_steps', [])[:5]) or 'None'}",
-        f"║  Issues: {len(mem.get('known_issues', []))}",
-        f"╚══════════════════════════════════════════╝",
+        "+----------------------------------------------+",
+        f"| {mem.get('project_name', 'Project')} - Status" + " " * max(0, 42 - len(mem.get('project_name', 'Project')) - 10) + "|",
+        "+----------------------------------------------+",
+        f"| Progress: {completed}/{total} ({pct:.0f}%)" + " " * max(0, 32 - len(f"Progress: {completed}/{total} ({pct:.0f}%)")) + "|",
+        f"| Last Updated: {mem.get('last_updated', 'N/A')}" + " " * max(0, 30 - len(f"Last Updated: {mem.get('last_updated', 'N/A')}")) + "|",
+        f"| Current Focus: {mem.get('current_focus', 'N/A')}" + " " * max(0, 29 - len(f"Current Focus: {mem.get('current_focus', 'N/A')}")) + "|",
+        "+----------------------------------------------+",
+        f"| Completed: {', '.join(mem.get('completed_steps', [])[-3:]) or 'None'}" + " " * max(0, 33 - len(f"Completed: {', '.join(mem.get('completed_steps', [])[-3:]) or 'None'}")) + "|",
+        f"| Pending: {', '.join(mem.get('pending_steps', [])[:3]) or 'None'}" + " " * max(0, 35 - len(f"Pending: {', '.join(mem.get('pending_steps', [])[:3]) or 'None'}")) + "|",
+        f"| Issues: {len(mem.get('known_issues', []))}" + " " * max(0, 36 - len(f"Issues: {len(mem.get('known_issues', []))}")) + "|",
+        "+----------------------------------------------+",
     ]
     return "\n".join(lines)
 

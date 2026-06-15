@@ -151,7 +151,9 @@ class RealtimeWatcher(QObject):
 
         try:
             self._observer.stop()
-            self._observer.join(timeout=2.0)
+            # Run join in a background daemon thread to prevent blocking the GUI main thread
+            join_thread = threading.Thread(target=self._observer.join, daemon=True)
+            join_thread.start()
             self._is_running = False
 
             # Recreate observer object for next start

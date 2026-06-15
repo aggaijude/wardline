@@ -14,7 +14,13 @@ from typing import Optional
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
-from config import CLAMAV_INSTALL_DIR, YARA_RULES_PATH, RULES_DIR
+from config import (
+    CLAMAV_DB_PATH,
+    CLAMAV_FRESHCLAM_PATH,
+    CLAMAV_INSTALL_DIR,
+    YARA_RULES_PATH,
+    RULES_DIR,
+)
 
 try:
     import requests
@@ -53,11 +59,11 @@ class ClamAVUpdaterThread(QThread):
         super().__init__(parent)
 
     def run(self):
-        freshclam_path = os.path.join(CLAMAV_INSTALL_DIR, "freshclam.exe")
+        freshclam_path = CLAMAV_FRESHCLAM_PATH
 
         print(f"[updater] Starting ClamAV signature update using {freshclam_path}")
 
-        if not os.path.exists(freshclam_path):
+        if not freshclam_path or not os.path.exists(freshclam_path):
             path = shutil.which("freshclam")
             if path:
                 freshclam_path = path
@@ -71,11 +77,17 @@ class ClamAVUpdaterThread(QThread):
             if hasattr(subprocess, 'CREATE_NO_WINDOW'):
                 creationflags = subprocess.CREATE_NO_WINDOW
 
+            cmd = [freshclam_path]
+            if CLAMAV_DB_PATH:
+                os.makedirs(CLAMAV_DB_PATH, exist_ok=True)
+                cmd.extend(["--datadir", CLAMAV_DB_PATH])
+
             result = subprocess.run(
-                [freshclam_path],
+                cmd,
                 capture_output=True,
                 text=True,
                 timeout=180,
+                cwd=CLAMAV_INSTALL_DIR if CLAMAV_INSTALL_DIR else None,
                 creationflags=creationflags,
             )
 
@@ -227,9 +239,9 @@ class FullUpdaterThread(QThread):
     # ── Internal engine runners ─────────────────────────────────────
 
     def _update_clamav(self) -> tuple[bool, str]:
-        freshclam_path = os.path.join(CLAMAV_INSTALL_DIR, "freshclam.exe")
+        freshclam_path = CLAMAV_FRESHCLAM_PATH
 
-        if not os.path.exists(freshclam_path):
+        if not freshclam_path or not os.path.exists(freshclam_path):
             path = shutil.which("freshclam")
             if path:
                 freshclam_path = path
@@ -242,11 +254,17 @@ class FullUpdaterThread(QThread):
             if hasattr(subprocess, 'CREATE_NO_WINDOW'):
                 creationflags = subprocess.CREATE_NO_WINDOW
 
+            cmd = [freshclam_path]
+            if CLAMAV_DB_PATH:
+                os.makedirs(CLAMAV_DB_PATH, exist_ok=True)
+                cmd.extend(["--datadir", CLAMAV_DB_PATH])
+
             result = subprocess.run(
-                [freshclam_path],
+                cmd,
                 capture_output=True,
                 text=True,
                 timeout=180,
+                cwd=CLAMAV_INSTALL_DIR if CLAMAV_INSTALL_DIR else None,
                 creationflags=creationflags,
             )
             if result.returncode == 0:

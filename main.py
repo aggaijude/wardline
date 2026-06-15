@@ -24,47 +24,57 @@ from ui.styles import DARK_THEME, LIGHT_THEME
 def main() -> None:
     # ── Boot memory system ──────────────────────────────────────────
     print("\n" + "=" * 50)
-    print("  🛡️  Livware — AI Hybrid Antivirus System")
+    print("  [LV] Livware - AI Hybrid Antivirus System")
     print("=" * 50)
 
-    mem = load_memory()
-    set_focus("Application running")
-    print(get_summary())
-    print()
+    try:
+        import traceback
+        mem = load_memory()
+        set_focus("Application running")
+        print(get_summary())
+        print()
 
-    # ── Create Qt Application ───────────────────────────────────────
-    app = QApplication(sys.argv)
-    app.setApplicationName("Livware")
-    app.setOrganizationName("Livware")
-    
-    # Set Window Icon
-    icon_path = os.path.join(BUNDLE_DIR, "logo.png")
-    if os.path.exists(icon_path):
-        app.setWindowIcon(QIcon(icon_path))
+        # ── Create Qt Application ───────────────────────────────────────
+        app = QApplication(sys.argv)
+        app.setApplicationName("Livware")
+        app.setOrganizationName("Livware")
 
-    # High DPI support
-    app.setHighDpiScaleFactorRoundingPolicy(
-        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
-    )
+        # Set Window Icon
+        icon_path = os.path.join(BUNDLE_DIR, "logo.png")
+        if os.path.exists(icon_path):
+            app.setWindowIcon(QIcon(icon_path))
 
-    # ── Font ────────────────────────────────────────────────────────
-    font = QFont("Segoe UI", 10)
-    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
-    app.setFont(font)
+        # High DPI support
+        app.setHighDpiScaleFactorRoundingPolicy(
+            Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+        )
 
-    # ── Apply Theme ─────────────────────────────────────────────────
-    settings = load_settings()
-    if settings.get("dark_mode", True):
-        app.setStyleSheet(DARK_THEME)
-    else:
-        app.setStyleSheet(LIGHT_THEME)
+        # ── Font ────────────────────────────────────────────────────────
+        font = QFont("Segoe UI", 10)
+        font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+        app.setFont(font)
 
-    # ── Launch Window ───────────────────────────────────────────────
-    window = MainWindow()
-    window.show()
+        # ── Apply Theme ─────────────────────────────────────────────────
+        settings = load_settings()
+        if settings.get("dark_mode", True):
+            app.setStyleSheet(DARK_THEME)
+        else:
+            app.setStyleSheet(LIGHT_THEME)
 
-    print("[main] Application started. Ready to scan.")
-    sys.exit(app.exec())
+        # ── Launch Window ───────────────────────────────────────────────
+        window = MainWindow()
+        window.show()
+
+        # Process pending paint events so the window renders immediately
+        app.processEvents()
+
+        print("[main] Application started. Ready to scan.")
+        sys.exit(app.exec())
+    except Exception as e:
+        import traceback
+        print("CRITICAL ERROR DURING APPLICATION RUN:")
+        traceback.print_exc()
+        sys.exit(1)
 
 
 if __name__ == "__main__":

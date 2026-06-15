@@ -32,7 +32,7 @@ MEMORY_DIR = os.path.join(APP_DIR, "memory")
 
 # ──────────────────────────── File Paths ────────────────────────────
 
-MODEL_PATH = os.path.join(MODELS_DIR, "malware_model.pkl")
+MODEL_PATH = os.path.join(BUNDLE_DIR, "malware_model.pkl")
 YARA_RULES_PATH = os.path.join(RULES_DIR, "rules.yar")
 QUARANTINE_META_PATH = os.path.join(QUARANTINE_DIR, "metadata.json")
 SCAN_LOG_PATH = os.path.join(LOGS_DIR, "scan_log.txt")
@@ -60,7 +60,7 @@ SCAN_THREAD_COUNT = 1             # sequential scanning for stability
 
 APP_NAME = "Livware"
 APP_VERSION = "1.0.0"
-APP_TITLE = f"{APP_NAME} — AI Hybrid Antivirus Engine"
+APP_TITLE = f"{APP_NAME} - AI Hybrid Antivirus Engine"
 WINDOW_MIN_WIDTH = 960
 WINDOW_MIN_HEIGHT = 640
 WINDOW_DEFAULT_WIDTH = 1200
@@ -69,31 +69,116 @@ SIDEBAR_WIDTH = 220
 
 # ──────────────────────────── ClamAV Detection ──────────────────────
 
-CLAMAV_INSTALL_DIR = os.path.join(APP_DIR, "clamav_install", "clamav-1.4.2.win.x64")
-CLAMAV_DB_PATH = os.path.join(CLAMAV_INSTALL_DIR, "database")
+CLAMAV_BUNDLE_ROOTS = [
+    os.path.join(APP_DIR, "clamav_install"),
+    os.path.join(BUNDLE_DIR, "clamav_install"),
+    os.path.join(APP_DIR, "_internal", "clamav_install"),
+]
 
-CLAMAV_SEARCH_PATHS = [
-    os.path.join(CLAMAV_INSTALL_DIR, "clamscan.exe"),
-    r"C:\Program Files\ClamAV\clamscan.exe",
-    r"C:\Program Files (x86)\ClamAV\clamscan.exe",
-    r"C:\ClamAV\clamscan.exe",
+CLAMAV_COMMON_DIRS = [
+    r"C:\Program Files\ClamAV",
+    r"C:\Program Files (x86)\ClamAV",
+    r"C:\ClamAV",
 ]
 
 
+def _dedupe(paths: list[str]) -> list[str]:
+    """Return paths in order, dropping duplicates after normalization."""
+    seen: set[str] = set()
+    unique: list[str] = []
+    for path in paths:
+        if not path:
+            continue
+        key = os.path.normcase(os.path.abspath(path))
+        if key not in seen:
+            seen.add(key)
+            unique.append(path)
+    return unique
+
+
+def _iter_clamav_dirs() -> list[str]:
+    """Return likely ClamAV install directories in preferred order."""
+    paths: list[str] = []
+
+    env_dir = os.environ.get("LIVWARE_CLAMAV_DIR")
+    if env_dir:
+        paths.append(env_dir)
+
+    for root in CLAMAV_BUNDLE_ROOTS:
+        paths.append(root)
+        if os.path.isdir(root):
+            try:
+                for name in os.listdir(root):
+                    child = os.path.join(root, name)
+                    if os.path.isdir(child):
+                        paths.append(child)
+            except OSError:
+                pass
+
+    paths.extend(CLAMAV_COMMON_DIRS)
+    return _dedupe(paths)
+
+
 def find_clamav() -> str | None:
-    """Locate clamscan.exe on the system."""
-    # Check if it's on PATH
+    """Locate clamscan.exe, preferring the bundled app copy."""
+    env_exe = os.environ.get("LIVWARE_CLAMSCAN_PATH")
+    if env_exe and os.path.isfile(env_exe):
+        return os.path.abspath(env_exe)
+
+    for install_dir in _iter_clamav_dirs():
+        candidate = os.path.join(install_dir, "clamscan.exe")
+        if os.path.isfile(candidate):
+            return os.path.abspath(candidate)
+
     clamscan = shutil.which("clamscan")
-    if clamscan:
-        return clamscan
-    # Check common install paths
-    for path in CLAMAV_SEARCH_PATHS:
-        if os.path.isfile(path):
-            return path
+    if clamscan and os.path.isfile(clamscan):
+        return os.path.abspath(clamscan)
+    return None
+
+
+def find_clamav_database(install_dir: str | None = None) -> str | None:
+    """Locate a ClamAV database directory for clamscan and freshclam."""
+    env_db = os.environ.get("LIVWARE_CLAMAV_DB")
+    candidates: list[str] = []
+    if env_db:
+        candidates.append(env_db)
+    if install_dir:
+        candidates.append(os.path.join(install_dir, "database"))
+    for candidate_dir in _iter_clamav_dirs():
+        candidates.append(os.path.join(candidate_dir, "database"))
+
+    for candidate in _dedupe(candidates):
+        if os.path.isdir(candidate):
+            return os.path.abspath(candidate)
+    return None
+
+
+def find_freshclam(install_dir: str | None = None) -> str | None:
+    """Locate freshclam.exe for definition updates."""
+    env_exe = os.environ.get("LIVWARE_FRESHCLAM_PATH")
+    if env_exe and os.path.isfile(env_exe):
+        return os.path.abspath(env_exe)
+
+    candidates: list[str] = []
+    if install_dir:
+        candidates.append(os.path.join(install_dir, "freshclam.exe"))
+    for candidate_dir in _iter_clamav_dirs():
+        candidates.append(os.path.join(candidate_dir, "freshclam.exe"))
+
+    for candidate in _dedupe(candidates):
+        if os.path.isfile(candidate):
+            return os.path.abspath(candidate)
+
+    freshclam = shutil.which("freshclam")
+    if freshclam and os.path.isfile(freshclam):
+        return os.path.abspath(freshclam)
     return None
 
 
 CLAMAV_PATH = find_clamav()
+CLAMAV_INSTALL_DIR = os.path.dirname(CLAMAV_PATH) if CLAMAV_PATH else None
+CLAMAV_DB_PATH = find_clamav_database(CLAMAV_INSTALL_DIR)
+CLAMAV_FRESHCLAM_PATH = find_freshclam(CLAMAV_INSTALL_DIR)
 
 # ──────────────────────────── Settings ──────────────────────────────
 

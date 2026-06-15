@@ -11,10 +11,10 @@ from PyQt6.QtWidgets import QLabel, QWidget, QHBoxLayout, QGraphicsOpacityEffect
 
 
 TOAST_COLORS = {
-    "success": ("#22c55e", "#052e16", "✅"),
-    "warning": ("#eab308", "#422006", "⚠️"),
-    "error":   ("#ef4444", "#450a0a", "❌"),
-    "info":    ("#3b82f6", "#172554", "ℹ️"),
+    "success": ("#39b56a", "#102217", "OK"),
+    "warning": ("#d89b24", "#2b210f", "!"),
+    "error":   ("#e05252", "#2c1314", "X"),
+    "info":    ("#00a39b", "#121c31", "i"),
 }
 
 

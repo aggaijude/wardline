@@ -1,23 +1,14 @@
-"""
-result_card.py — Scan result card widget.
-
-Displays a single file scan result with color-coded status,
-risk percentage, detection source, and optional action buttons.
-"""
-
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont, QColor
 from PyQt6.QtWidgets import (
     QFrame, QHBoxLayout, QVBoxLayout, QLabel, QPushButton, QWidget, QSizePolicy,
 )
 
-from ui.styles import get_status_color
+from ui.styles import get_theme
 
 
 class ResultCard(QFrame):
-    """Card widget for displaying a scan result."""
-
-    quarantine_clicked = pyqtSignal(str)   # file_path
+    quarantine_clicked = pyqtSignal(str)
 
     def __init__(
         self,
@@ -27,39 +18,32 @@ class ResultCard(QFrame):
         risk: float,
         source: str,
         details: str = "",
-        dark: bool = True,
         parent=None,
     ) -> None:
         super().__init__(parent)
         self._file_path = file_path
         self._status = status
-        self._dark = dark
+        self._tm = get_theme()
         self.setObjectName("result_card")
         self._setup_ui(file_name, status, risk, source, details)
 
-    def _setup_ui(
-        self, file_name: str, status: str, risk: float, source: str, details: str
-    ) -> None:
+    def _setup_ui(self, file_name: str, status: str, risk: float, source: str, details: str) -> None:
         main_layout = QHBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
-        # ── Color bar (left edge) ───────────────────────────────────
         color_bar = QFrame()
         color_bar.setFixedWidth(4)
-        color = get_status_color(status, self._dark)
+        color = self._tm.status_color(status)
         color_bar.setStyleSheet(
-            f"background-color: {color}; border-radius: 2px; "
-            f"margin: 4px 0px;"
+            f"background-color: {color}; border-radius: 2px; margin: 4px 0px;"
         )
         main_layout.addWidget(color_bar)
 
-        # ── Content area ────────────────────────────────────────────
         content = QVBoxLayout()
         content.setContentsMargins(14, 10, 14, 10)
         content.setSpacing(4)
 
-        # Row 1: filename + status badge
         row1 = QHBoxLayout()
         row1.setSpacing(10)
 
@@ -68,7 +52,6 @@ class ResultCard(QFrame):
         name_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         row1.addWidget(name_label)
 
-        # Status badge
         badge = QLabel(f"  {status}  ")
         badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         badge.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
@@ -79,7 +62,6 @@ class ResultCard(QFrame):
         row1.addWidget(badge)
         content.addLayout(row1)
 
-        # Row 2: risk + source + details
         row2 = QHBoxLayout()
         row2.setSpacing(16)
 
@@ -89,12 +71,12 @@ class ResultCard(QFrame):
         row2.addWidget(risk_label)
 
         source_label = QLabel(f"Source: {source}")
-        source_label.setStyleSheet(f"color: #94a3b8; font-size: 12px; background: transparent;")
+        source_label.setStyleSheet(f"color: {self._tm.c('text_muted')}; font-size: 12px; background: transparent;")
         row2.addWidget(source_label)
 
         if details:
             detail_label = QLabel(details)
-            detail_label.setStyleSheet("color: #64748b; font-size: 11px; background: transparent;")
+            detail_label.setStyleSheet(f"color: {self._tm.c('text_muted')}; font-size: 11px; background: transparent;")
             detail_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
             detail_label.setWordWrap(True)
             row2.addWidget(detail_label)
@@ -104,13 +86,12 @@ class ResultCard(QFrame):
 
         main_layout.addLayout(content, 1)
 
-        # ── Action button ───────────────────────────────────────────
         if status in ("MALWARE", "SUSPICIOUS"):
-            btn = QPushButton("🔒 Quarantine")
+            btn = QPushButton("Quarantine")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFixedHeight(32)
             btn.setStyleSheet(
-                f"background-color: {get_status_color('MALWARE', self._dark)};"
+                f"background-color: {self._tm.status_color('MALWARE')};"
                 f"color: white; border: none; border-radius: 6px; "
                 f"padding: 4px 14px; font-size: 11px; font-weight: 600;"
             )

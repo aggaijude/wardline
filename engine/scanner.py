@@ -108,10 +108,15 @@ class Scanner:
 
     def engine_status(self) -> dict:
         """Return availability of each engine."""
+        clamav_status = self.clamav.status()
         return {
             "ml": self.ml.is_available(),
-            "clamav": self.clamav.is_available(),
+            "clamav": clamav_status["available"],
             "yara": self.yara.is_available(),
+            "sandbox": self.sandbox.is_available(),
+            "_details": {
+                "clamav": clamav_status,
+            },
         }
 
     def scan_file(self, file_path: str) -> ScanResult:
@@ -141,7 +146,15 @@ class Scanner:
         # ── 3. ML ──────────────────────────────────────────────────
         ml_result = {"risk": 0.0, "label": "UNKNOWN", "source": "ML"}
         features = extract_features(file_path)
-        if features is not None and self.ml.is_available():
+        if features is None:
+            ml_result = {
+                "risk": 0.0,
+                "label": "SAFE",
+                "source": "Static",
+                "skipped": True,
+                "reason": "PE features unavailable",
+            }
+        elif self.ml.is_available():
             ml_result = self.ml.predict(features)
 
         # ── 4. Sandbox (Conditional for suspicious files) ──────────
@@ -200,6 +213,14 @@ class Scanner:
                 ml_result=ml_result,
             )
 
+        # If ClamAV was available but failed to scan the file, do not hide it
+        # behind a clean ML/YARA result. A failed signature scan needs review.
+        clamav_error = (
+            clamav_result.get("available", False)
+            and clamav_result.get("error", False)
+            and not clamav_result.get("detected", False)
+        )
+
         # Priority 3: ML + Sandbox
         risk = ml_result.get("risk", 0.0)
         label = ml_result.get("label", "SAFE")
@@ -226,14 +247,28 @@ class Scanner:
             details = f"Prediction: {risk:.1%} malware probability{sandbox_details}"
         elif label == "WARNING":
             status = "WARNING"
-            details = f"Prediction: {risk:.1%} risk — review recommended{sandbox_details}"
+            details = f"Prediction: {risk:.1%} risk - review recommended{sandbox_details}"
         elif label == "ERROR" or label == "UNKNOWN":
             status = "SAFE"
-            details = "ML engine unavailable — no threats found by other engines"
+            details = "ML engine unavailable - no threats found by other engines"
             risk = 0.0
         else:
             status = "SAFE"
-            details = f"Prediction: {risk:.1%} risk — file appears clean{sandbox_details}"
+            if ml_result.get("skipped"):
+                source = "Signature + Rules"
+                details = (
+                    "No threats found by signature or rule engines; "
+                    f"ML PE analysis skipped{sandbox_details}"
+                )
+            else:
+                details = f"Prediction: {risk:.1%} risk - file appears clean{sandbox_details}"
+
+        if status == "SAFE" and clamav_error:
+            status = "WARNING"
+            source = "ClamAV"
+            risk = max(risk, 0.4)
+            raw = clamav_result.get("raw_output", "Unknown ClamAV error")
+            details = f"ClamAV scan incomplete - {raw[:220]}"
 
         return ScanResult(
             file_path=file_path,
