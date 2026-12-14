@@ -1,5 +1,7 @@
 # Wardline
 
+> **Formerly Livware.** Version 2.0 is a ground-up rebuild and the project is now called **Wardline**. The old Livware code (PyQt UI, FastAPI backend) was replaced entirely; see the git history for the original.
+
 A Windows antivirus that **only runs while its window is open**, with a local AI assistant that explains what it finds.
 
 - No tray icon, no service, no auto-start. Close the window and every Wardline process stops, the AI model and the signature engine included, and their memory is released.
