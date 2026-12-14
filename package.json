@@ -1,0 +1,45 @@
+{
+  "name": "wardline",
+  "productName": "Wardline",
+  "version": "2.0.0",
+  "description": "Wardline - a foreground-only Windows antivirus with a local AI assistant",
+  "main": "app/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:core": "python build_core.py",
+    "dist": "python build_core.py && electron-builder --win"
+  },
+  "build": {
+    "appId": "app.wardline.desktop",
+    "productName": "Wardline",
+    "directories": { "output": "release" },
+    "files": [
+      "app/**/*",
+      "logo.ico",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": "dist/core/wardline-core", "to": "core", "filter": ["**/*"] },
+      { "from": "rules", "to": "rules", "filter": ["detection.yar", "traits.yar"] },
+      { "from": "runtime", "to": "runtime", "filter": ["**/*", "!**/*.pdb", "!**/*.lib", "!clamav/include/**", "!clamav/UserManual/**", "!clamav/database/tmp.*/**"] },
+      { "from": "models", "to": "models", "filter": ["malware_model.txt", "**/*.gguf", "!**/mmproj*"] }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "logo.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": false
+    }
+  },
+  "author": "Wardline",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  }
+}
