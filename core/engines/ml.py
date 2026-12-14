@@ -33,7 +33,14 @@ class MLModel:
             if not os.path.isfile(paths.ML_MODEL):
                 self.error = "Model file missing"
                 return
-            booster = lgb.Booster(model_file=paths.ML_MODEL)
+            # Read it ourselves and normalise line endings: a CRLF copy (e.g. from a
+            # git checkout on Windows) makes LightGBM's parser fail hard.
+            with open(paths.ML_MODEL, "r", encoding="utf-8", newline="") as f:
+                text = f.read().replace("\r\n", "\n")
+            if not text.startswith("tree") or "\nend of trees" not in text:
+                self.error = "Model file is damaged"
+                return
+            booster = lgb.Booster(model_str=text)
             if booster.num_feature() != 30:
                 self.error = f"Model expects {booster.num_feature()} features, extractor gives 30"
                 return

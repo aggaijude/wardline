@@ -36,6 +36,11 @@ const ALLOWED = new Set([
 // The UI is simple 2D; software rendering saves ~100-150 MB of GPU-process memory.
 app.disableHardwareAcceleration();
 
+// Self-test runs use their own profile so they never collide with a window you have open.
+if (!IS_PACKED && process.env.WARDLINE_SELFTEST) {
+  app.setPath('userData', path.join(require('os').tmpdir(), 'wardline-selftest-profile'));
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {

@@ -7,8 +7,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "build:core": "python build_core.py",
-    "dist": "python build_core.py && electron-builder --win"
+    "build:core": ".venv\\Scripts\\python.exe build_core.py",
+    "dist": "npm run build:core && electron-builder --win"
   },
   "build": {
     "appId": "app.wardline.desktop",

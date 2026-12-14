@@ -8,6 +8,13 @@ A Windows antivirus that **only runs while its window is open**, with a local AI
 - Scanning: ClamAV signatures, curated YARA detection rules, heuristics and a LightGBM model, combined into one verdict per file.
 - Local AI: a small GGUF model run by llama.cpp. Nothing is sent online, and chats are never saved.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Home](docs/screenshots/1-home.png) | ![Detections](docs/screenshots/2-detections.png) |
+| ![AI assistant](docs/screenshots/3-ai-assistant.png) | ![Security Checkup](docs/screenshots/4-security-checkup.png) |
+
 ## Features
 
 | Page | What it does |
@@ -68,9 +75,11 @@ Third-party pieces that are not in git (`runtime/` and `models/` are git-ignored
 
 | Path | What |
 |---|---|
-| `runtime/llama/` | llama.cpp Windows CPU build (`llama-server.exe` + its DLLs). Tested with build b13056 |
-| `runtime/clamav/` | ClamAV 1.4 for Windows x64 (`clamd.exe`, `freshclam.exe`, DLLs, `database/`) |
-| `models/**/*.gguf` | The chat model. Any subfolder works; `mmproj` files are ignored |
+| `runtime/llama/` | llama.cpp Windows CPU build (`llama-server.exe` + its DLLs), from [llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases) (`llama-*-bin-win-cpu-x64.zip`). Tested with build b13056 |
+| `runtime/clamav/` | ClamAV 1.4 for Windows x64 (`clamd.exe`, `freshclam.exe`, DLLs, `database/`), from [clamav.net/downloads](https://www.clamav.net/downloads) |
+| `models/**/*.gguf` | The chat model: download `Qwen3VL-2B-Instruct-Q4_K_M.gguf` (1.1 GB) from [Qwen/Qwen3-VL-2B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/tree/main) and put it in `models/qwen3vl-2b/`. Any subfolder works; `mmproj` files are ignored |
+
+The installer built with `npm run dist` already contains all three, so people who install Wardline don't download anything separately.
 | `models/malware_model.txt` | LightGBM model (in git) |
 
 Run:

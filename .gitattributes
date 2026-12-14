@@ -1,0 +1,4 @@
+# Keep the LightGBM model byte-exact: Git's CRLF conversion breaks its parser.
+models/malware_model.txt -text
+*.png binary
+*.ico binary
